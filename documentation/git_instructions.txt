@@ -1,0 +1,18 @@
+This text document is for group members of this project: Muni, Sonik, Sapana, O'Jhun, and Caleb
+
+When developing a program, always create a temporary branch to implement features of the program.
+Once features are developed, they are pushed to the develop branch.
+
+    git switch -c feature/feature-name  # Create the branch and switch to it
+
+Once in the feature branch, the main program file will be in the newly created branch, letting you modify the file.
+When you add whatever feature to your program, we add the file to tracking.
+To do this, follow the below git commands in your IDE terminal:
+
+    git add directory-name/file-name
+
+    git commit -m "Short message briefly describing change" -m "Secondary extended message for longer description"
+
+    git push origin develop   # Publishes changes to develop branch on GitHub. Will explain in more detail later
+
+This file will be updated to include more concise information over time.
