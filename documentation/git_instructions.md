@@ -59,3 +59,6 @@ Changes to files are **features**. Handling features is done by creating a new f
     git switch -c feature/feature-name
 
 This creates a new feature branch and switches to the branch upon creation. Once the branch is created, implement your feature in your code, and follow the `git add, commit, push` structure from above.
+
+Once a feature has been pushed, we must open a Pull Request to merge the changes from `feature/feature-name` to `develop`.
+Group members can review the Pull Request and allow the changes to be merged to `develop`.
