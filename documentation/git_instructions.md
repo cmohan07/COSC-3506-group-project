@@ -12,7 +12,6 @@ This documentation will describe basic operations with Git that allow for intera
 
 ## 1. Adding and changing files to GitHub Repo
 
----
 
 ### Creating files
 
@@ -46,7 +45,6 @@ To do this, we enter the following commands in a terminal, which will be explain
 
 ## 2. Branching Strategy
 
----
 
 For this project, we will follow the GitFlow branching strategy. This strategy involves two central branches: `main` and `develop`.
 
