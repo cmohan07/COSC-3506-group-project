@@ -71,11 +71,11 @@ Pull Requests simply compare and merge changes from one branch to another. This 
 
 To start a Pull Request, go to the GitHub web UI, go to the group project repo, and go to the Pull Requests tab. Then, click `New Pull Request`, which will bring you to this interface:
 
-![](.\documentation\images\GitHub_PR_Compare.png)
+![Open PR Interface](/documentation/images/GitHub_PR_Compare.png)
 
 The base of the comparison is the branch you want to merge changes to, and compare is the branch from which to retrieve changes.
 For example, opening a PR for merging a completed version of a program from `develop` to `main` looks like:
 
-![](.\documentation\images\GitHub_PR_develop_main_example.png)
+![Compare Branches Menu](/documentation/images/GitHub_PR_develop_main_example.png)
 
 Changes made to files will also be available for you to view before creating your PR below.
