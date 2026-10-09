@@ -58,9 +58,15 @@ Changes to files are **features**. Handling features is done by creating a new f
 
     git switch -c feature/feature-name
 
-This creates a new feature branch and switches to the branch upon creation. Once the branch is created, implement your feature in your code, and follow the `git add, commit, push` structure from above.
+This creates a new feature branch and switches to the branch upon creation. Once the branch is created, implement your feature in your code, and enter the following in your IDE terminal to add the changes to GitHub:
 
-Once a feature has been pushed, we must open a Pull Request to merge the changes from `feature/feature-name` to `develop`.
+    git add directory_name/file_name.extension
+
+    git commit -m "Brief description of change made" -m "Optional secondary message for longer descriptions"
+
+    git push origin feature/feature_name
+
+Once a feature has been pushed, we then open a Pull Request to merge the changes from `feature/feature-name` to `develop`.
 Group members can review the Pull Request and allow the changes to be merged to `develop`.
 
 ---
@@ -69,7 +75,7 @@ Group members can review the Pull Request and allow the changes to be merged to 
 
 Pull Requests simply compare and merge changes from one branch to another. This will be useful when implementing features into `develop`, and requires peer review from at least 1 person in the group. 
 
-To start a Pull Request, go to the GitHub web UI, go to the group project repo, and go to the Pull Requests tab. Then, click `New Pull Request`, which will bring you to this interface:
+To start a Pull Request, go to the GitHub web UI, go to the group project repo, and go to the Pull Requests tab. Then, click *New Pull Request*, which will bring you to this interface:
 
 ![Open PR Interface](/documentation/images/GitHub_PR_Compare.png)
 
