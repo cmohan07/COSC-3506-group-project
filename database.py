@@ -9,3 +9,103 @@ from contextlib import contextmanager
 from datetime import datetime
 from typing import Iterable, Optional
 
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS employees (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL,
+    contact TEXT NOT NULL DEFAULT '',
+    required_hours REAL NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    activity TEXT NOT NULL DEFAULT 'Working',
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TEXT
+);
+CREATE TABLE IF NOT EXISTS revoked_permissions (
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    permission TEXT NOT NULL,
+    PRIMARY KEY (employee_id, permission)
+);
+CREATE TABLE IF NOT EXISTS tables_ (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    number INTEGER NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'Ready'
+);
+CREATE TABLE IF NOT EXISTS table_assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    table_id INTEGER NOT NULL REFERENCES tables_(id),
+    waiter_id INTEGER NOT NULL REFERENCES employees(id),
+    assigned_at TEXT NOT NULL,
+    released_at TEXT
+);
+CREATE TABLE IF NOT EXISTS cleaning_assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    table_id INTEGER NOT NULL REFERENCES tables_(id),
+    busboy_id INTEGER NOT NULL REFERENCES employees(id),
+    assigned_at TEXT NOT NULL,
+    completed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS menu_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS food_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_id INTEGER NOT NULL REFERENCES menu_categories(id),
+    name TEXT NOT NULL,
+    price REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tabs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    table_id INTEGER NOT NULL REFERENCES tables_(id),
+    opened_at TEXT NOT NULL,
+    closed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tab_id INTEGER NOT NULL REFERENCES tabs(id),
+    food_item_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    price REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Queued',
+    created_at TEXT NOT NULL,
+    ready_at TEXT,
+    served_at TEXT
+);
+CREATE TABLE IF NOT EXISTS bills (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tab_id INTEGER NOT NULL UNIQUE REFERENCES tabs(id),
+    table_id INTEGER NOT NULL,
+    total REAL NOT NULL,
+    issued_at TEXT NOT NULL,
+    paid_at TEXT
+);
+CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bill_id INTEGER NOT NULL REFERENCES bills(id),
+    amount REAL NOT NULL,
+    method TEXT NOT NULL,
+    paid_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hours_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    clock_in TEXT NOT NULL,
+    clock_out TEXT
+);
+CREATE TABLE IF NOT EXISTS activity_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id),
+    activity TEXT NOT NULL,
+    at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    audience_role TEXT,
+    audience_employee INTEGER
+);
+"""
