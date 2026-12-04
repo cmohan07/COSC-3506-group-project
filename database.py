@@ -109,3 +109,11 @@ CREATE TABLE IF NOT EXISTS notifications (
     audience_employee INTEGER
 );
 """
+
+def to_text(value: Optional[datetime]) -> Optional[str]:
+    return value.isoformat(timespec="seconds") if value else None
+
+
+def to_dt(text: Optional[str]) -> Optional[datetime]:
+    return datetime.fromisoformat(text) if text else None
+
