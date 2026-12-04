@@ -1,0 +1,11 @@
+Weekly Discussion - Nov 2
+
+Project progress check
+
+Review stage submissions to see if anything needs revision
+
+Requirements diagram: REQ2 is too long, break it up into different parts REQ2(a), REQ2(b), etc.
+
+Update Gantt chart to reflect progress
+
+More changes later on, everyone is busy

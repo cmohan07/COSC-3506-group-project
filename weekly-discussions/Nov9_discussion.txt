@@ -1,0 +1,42 @@
+Weekly Discussion - Nov 9
+
+Stage 3 submission preparation
+
+Subsystems: Staff and Access (1), Floor and Orders (2), Billing, reports, and refreshing (3)
+
+System Sequence Diagrams:
+    Actors and System
+    Initiating Actor as stickman, participating actor and System as boxes
+    Follows Use Case Detailed Descriptions flow of events for main success scenario
+
+Domain Models:
+    Actors should be classes
+    Relationship between classes should be how they interact with each other
+
+Responsibility Description:
+    Assign type of responsibility (Knower, Doer)
+    Initialize Concepts from Responsibility
+    Must cover subsystems
+
+Concept Associations:
+    Identify relationships between concepts
+    Describe how concepts relate and give associations a name based on description
+
+Concept Attributes:
+    Assign attributes to concepts
+    All info comes from Domain Models and Responsibility Descriptions
+    Describe attributes in relation to Concepts
+
+Use-Case-to-Domain-Model-Traceability Matrix:
+    Map UCs to Domain Model classes
+
+Sequence Diagrams:
+    Use Concepts and Actors
+    Initiating actor should always be stickman, participating actors and system should always be boxes
+    Describe with functions that may be used in final program
+    Use alt scenarios for conditional situations (if, else)
+    Boxes between actors and timelines represent other actions outside of conditional checks
+
+Additional Responsibility Descriptions:
+    
+
