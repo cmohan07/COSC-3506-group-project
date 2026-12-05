@@ -78,4 +78,43 @@ class Employee:
             raise Exception(f"You are not allowed to {action}!")
 
 
+class Manager(Employee):
+    role = Role.manager
+    permissions = [Permissions.view_floor,
+                   Permissions.view_reports,
+                   Permissions.view_activities,
+                   Permissions.view_floor
+                   ]
+    pages = ["Floor", "Employee", "Activity", "Waiter Permissions", "Reports"]
+
+class Host(Employee):
+    role = Role.host
+    permissions = [Permissions.view_floor,
+                   Permissions.assign_staff,
+                   Permissions.set_table_status
+                   ]
+    pages = ["Floor", "Assign staff"]
+
+class Waiter(Employee):
+    role = Role.waiter
+    permissions = [Permissions.view_floor,
+                   Permissions.add_order_items,
+                   Permissions.view_queue,
+                   Permissions.create_bill
+                   ]
+    pages = ["Floor", "My table", "Kitchen queue", "Bill"]
+
+class Busboy(Employee):
+    role = Role.busboy
+    permissions = [Permissions.view_floor,
+                   Permissions.clean_table,
+                   Permissions.set_table_status
+                   ]
+    pages = ["Floor", "Cleaning"]
+
+class Cook(Employee):
+    role = Role.COOK
+    permissions = [Permission.VIEW_QUEUE, Permission.DEQUEUE_ITEMS]
+    pages = ["Kitchen queue"]
+
 
