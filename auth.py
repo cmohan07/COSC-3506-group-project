@@ -8,7 +8,7 @@ import hmac
 import os
 from datetime import timedelta
 
-from .errors import LoginError, SessionExpired
+from errors import LoginError, SessionExpired
 
 
 def hash_password(password):
