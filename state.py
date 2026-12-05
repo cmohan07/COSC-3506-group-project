@@ -50,3 +50,20 @@ def call_service(action, success_message, *arguments):
 
     st.session_state["message"] = success_message
     st.rerun()
+
+ def attempt(action, success_message, *arguments):
+    """
+    Call a service method with arguments
+    :param action: Service method to call
+    :param success_message: Success message for feedback
+    :param arguments: Arguments to use in action
+    :return: Success if service method is called, error if a rules stops it
+    """
+    try:
+        action(*arguments)
+    except RestaurantError as e:
+        st.error(str(e))
+        return
+
+    st.session_state["message"] = success_message
+    st.rerun()
