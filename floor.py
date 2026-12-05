@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from errors import RuleViolation
-from models import Permissions, Role, TableStatus
+from models import Permissions, Role, TableStatus, Employee, Table
+
 
 @dataclass
 class FloorEntry:
@@ -157,3 +158,80 @@ class FloorService:
         with self.db.transaction():
             self.db.assign_busboy(table.id, busboy.id, self.clock.now())
             self.events.notify(f"Please clean Table {table.number}.", employee_id=busboy.id)
+
+
+    def complete_cleaning(self, busboy, table_id):
+        """
+        Allows busboy to mark a table as clean once they have cleaned the table assigned to them.
+        :param busboy: Busboy to perform operation
+        :param table_id: Table to mark as clean
+        :return:
+        """
+        busboy.require_permission(Permissions.clean_table, "clean table")
+        table = self.db.get_table(table_id)
+
+        if self.db.busboy_of_table(table.id) != busboy.id:
+            raise RuleViolation(f"Table {table.number} is not assigned to you for cleaning!")
+
+        with self.db.transaction:
+            self.db.finish_cleaning(table.id, self.clock.now())
+            self.db.set_table_status(table.id, TableStatus.ready)
+            self.events.notify(f"Table {table.id} is now Ready.")
+
+
+    def vacate(self, table, now):
+        """
+        Closes the tab and frees the waiter of a table, refuses operation if customer has not paid the tab
+        :param table: Table to close
+        :param now: Current time of closing tab and freeing waiter from ``table``
+        :return:
+        """
+        tab = self.db.get_open_tab(table.id)
+
+        if tab is not None and len(tab.items > 0):
+            bill = self.db.get_bill(tab.id)
+            if bill is None or bill.paid_at is None:
+                raise RuleViolation(f"Table {table.number} has an unpaid tab! Please notify the waiter to bill and then close the table.")
+
+        if tab is not None:
+            self.db.close_tab(tab.id, now)
+
+        self.db.release_waiter(table.id, now)
+
+    def set_status(self, actor, table_id, new_status):
+        """
+        Allows an employee to change the status of a table
+        :param actor: Employee performing operation
+        :param table_id: Table to update status of
+        :param new_status: New status to give table with `table_id`
+        :return:
+        """
+        table = self.db.get_table(table_id)
+
+        if actor.role is Role.busboy:
+            if new_status is not TableStatus.ready:
+                raise RuleViolation("A busboy can only mark a table as Ready once it has been cleaned!")
+            self.complete_cleaning(actor, table_id)
+            return
+
+        actor.require(Permissions.set_table_status, "change table status")
+        if new_status is table.status:
+            raise RuleViolation(f"Table {table.number} is already {new_status.value}!")
+
+        now = self.clock.now()
+
+        with self.db.transaction:
+            if table.status is TableStatus.occupied:
+                self.vacate(table, now)
+            if new_status is TableStatus.occupied:
+                if table.status is TableStatus.dirty:
+                    raise RuleViolation(f"Table {table.number} is dirty. Please clean it before seating customers!")
+                self.db.open_table(table.id, now)
+            if new_status is TableStatus.ready:
+                self.db.finish_cleaning(table.id, now)
+
+            self.db.set_table_status(table.id, new_status)
+            self.events.notify(f"Table {table.number} is now {new_status.value}")
+
+
+
