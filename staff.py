@@ -99,6 +99,7 @@ class StaffService:
         """
         manager.require(Permissions.view_activities, "track employee activities")
         rows = []
+
         for employee in self.db.list_employees(active_only=True):
             logged_in = self.db.is_clocked_in(employee.id)
             rows.append({"Employee": employee.name, "Role": employee.role.value,
@@ -116,3 +117,39 @@ class StaffService:
         return [{"When": row["at"].replace("T", " ")[:16], "Employee": row["name"], "Activity": row["activity"]}
                 for row in self.db.recent_activity(limit)]
 
+    def set_my_activity(self, employee, activity):
+        """
+        Allows employees to update their status for other employees to see
+        :param employee: Employee to perform operation
+        :param activity: Employee Status. Either "Working" or "On break."
+        :return: Updated activity
+        """
+        if activity not in activities:
+            raise RuleViolation("Please choose Working or On break")
+
+        self.db.set_activity(employee.id, activity)
+        employee.activity = activity
+
+        self.db.log_activity(employee.id, activity, self.clock.now())
+
+    def set_waiter_activities(self, manager, waiter_id, allowed):
+        """
+        Allows the manager to update restricted activities for waiters by dictating what they are allowed to do.
+        :param manager: Manager to perform operation
+        :param waiter_id: Waiter to affect
+        :param allowed: List of permissions available
+        :return: Updated permitted activities for waiters
+        """
+        manager.require(Permissions.manage_profiles, "authorise waiter activities")
+        waiter = self.db.get_employee(waiter_id)
+
+        if waiter.role is not Role.waiter:
+            raise RuleViolation("That employee is not a waiter.")
+
+        revoked = [p for p in restricted_waiter_activities if p not in allowed]
+        self.db.set_revoked(waiter_id, revoked)
+
+        waiter.revoked = revoked
+        self.events.notify("Your allowed activities were updated by the manager.", employee_id=waiter_id)
+
+        return waiter
