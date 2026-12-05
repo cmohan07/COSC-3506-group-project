@@ -32,7 +32,7 @@ class Permissions:
     clean_table = "clean_table"
 
 # Manager can toggle these on/off
-restricted_waiter_activites = [Permissions.add_order_items, Permissions.create_bill]
+restricted_waiter_activities = [Permissions.add_order_items, Permissions.create_bill]
 
 
 class Employee:
@@ -140,6 +140,13 @@ class Table:
 class MenuCategory:
     id: int
     name: str
+
+@dataclass
+class MenuItem:
+    id: int
+    category_id: int
+    name: str
+    price: float
 
 @dataclass
 class OrderItem:
