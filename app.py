@@ -3,6 +3,7 @@ from state import current_employee, get_system, session
 from errors import RestaurantError, SessionExpired
 from system import DEMO_ACCOUNTS
 
+st.set_page_config(page_title="Restaurant Automation", layout="wide")
 system = get_system()
 
 def login_screen():
@@ -31,3 +32,6 @@ def login_screen():
                    "Password": pw}
                   for role, name, user, pw in DEMO_ACCOUNTS
                   ])
+
+if session() is None:
+    login_screen()
