@@ -1,18 +1,19 @@
 from dataclasses import dataclass
+from enum import Enum
 
-class Role:
+class Role(Enum):
     manager = "Manager"
     host = "Host"
     waiter = "Waiter"
     busboy = "Busboy"
     cook = "Cook"
 
-class TableStatus:
+class TableStatus(Enum):
     ready = ["Ready", "#8fd18f"]    # Hex for colour green
     occupied = ["Occupied", "#ffe066"]  # Hex for colour red
     dirty = ["Dirty", "ee8a84"] # Hex for colour yellow
 
-class ItemStatus:
+class ItemStatus(Enum):
     queued = "Queued"
     ready = "Ready"
     served = "Served"
