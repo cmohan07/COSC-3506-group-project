@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-@dataclass
 class Role:
     manager = "Manager"
     host = "Host"
@@ -8,19 +7,16 @@ class Role:
     busboy = "Busboy"
     cook = "Cook"
 
-@dataclass
 class TableStatus:
     ready = ["Ready", "#8fd18f"]    # Hex for colour green
     occupied = ["Occupied", "#ffe066"]  # Hex for colour red
     dirty = ["Dirty", "ee8a84"] # Hex for colour yellow
 
-@dataclass
 class ItemStatus:
     queued = "Queued"
     ready = "Ready"
     served = "Served"
 
-@dataclass
 class Permissions:
     manage_profiles = "manage_profiles"
     view_reports = "view_reports"
@@ -117,4 +113,89 @@ class Cook(Employee):
     permissions = [Permissions.view_queue, Permissions.dequeue_items]
     pages = ["Kitchen queue"]
 
+employee_classes = {Role.manager: Manager,
+                    Role.host: Host,
+                    Role.waiter: Waiter,
+                    Role.busboy: Busboy,
+                    Role.cook: Cook
+                    }
+
+def make_employee(role, **details):
+    """
+    Create an employee from a Role
+    :param role: Role to assign
+    :param details: Details of the role, unpacked from dictionary with ** operator
+    :return: Newly created employee
+    """
+    return employee_classes[Role.role](**details)
+
+@dataclass
+class Table:
+    id: int
+    number: int
+    status: TableStatus
+
+@dataclass
+class MenuCategory:
+    id: int
+    name: str
+
+@dataclass
+class OrderItem:
+    id: int
+    tab_id: int
+    name: str
+    price: float
+    status: ItemStatus
+    created_at: object
+    table_id: int
+    table_num: int
+
+@dataclass
+class Tab:
+    id: int
+    table_id: int
+    items: list
+
+    @property
+    def total(self):
+        return round(sum(item.price for item in self.items), 2)
+
+    def all_served(self):
+        return len(self.items) > 0 and all(i.status is ItemStatus.served for i in self.items)
+
+@dataclass
+class QueueEntry:
+    table_number: int
+    item_name: str
+    item_ids: list
+
+    @property
+    def label(self):
+        if len(self.item_ids) > 1:
+            return f"{self.item_name} ({len(self.item_ids)})"
+        return self.item_name
+
+@dataclass
+class Bill:
+    id: int
+    tab_id: int
+    table_id: int
+    total: float
+    issued_at: object
+    paid_at: object = None
+
+@dataclass
+class Event:
+    id: int
+    text: str
+    audience_role: str = None
+    audience_employee: int = None
+
+    def is_for(self, employee):
+        if self.audience_employee is not None:
+            return self.audience_employee == employee.id
+        if self.audience_role is not None:
+            return self.audience_role == employee.role.value
+        return True
 
