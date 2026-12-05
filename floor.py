@@ -72,7 +72,7 @@ class FloorService:
         """
         free = []
 
-        for waiter in self.db.list_employee(Role.waiter, active_only=True)
+        for waiter in self.db.list_employee(Role.waiter, active_only=True):
             if self.db.is_clocked_in(waiter.id) and self.db.table_of_waiter(waiter.id) is None:
                 free.append(waiter)
 
