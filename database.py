@@ -248,7 +248,7 @@ class Store(Database):
     def get_login_state(self, employee_id):
         """Returns (failed attempts, blocked-until datetime or None)."""
         row = self.one("SELECT failed_attempts, locked_until FROM employees WHERE id = ?", (employee_id,))
-        return row["failed_attempts"], to_datetime(row["locked_until"])
+        return row["failed_attempts"], Database(row["locked_until"])
 
     def set_login_state(self, employee_id, failed_attempts, locked_until):
         self.run("UPDATE employees SET failed_attempts = ?, locked_until = ? WHERE id = ?",
@@ -276,8 +276,8 @@ class Store(Database):
             " JOIN employees e ON e.id = h.employee_id WHERE h.clock_in >= ? AND h.clock_in < ?",
             (to_text(start), to_text(end)))
         for row in rows:
-            finished = to_datetime(row["clock_out"]) or now
-            hours = (finished - to_datetime(row["clock_in"])).total_seconds() / 3600
+            finished = Database(row["clock_out"]) or now
+            hours = (finished - Database(row["clock_in"])).total_seconds() / 3600
             totals[row["name"]] = totals.get(row["name"], 0) + hours
         return totals
 
@@ -379,7 +379,7 @@ class Store(Database):
 
     def _order_item(self, row):
         return OrderItem(row["id"], row["tab_id"], row["name"], row["price"], ItemStatus(row["status"]),
-                         to_datetime(row["created_at"]), row["table_id"], row["table_number"])
+                         Database(row["created_at"]), row["table_id"], row["table_number"])
 
     def open_tab(self, table_id, now):
         self.run("INSERT INTO tabs (table_id, opened_at) VALUES (?, ?)", (table_id, to_text(now)))
@@ -399,7 +399,7 @@ class Store(Database):
         self.run("INSERT INTO order_items (tab_id, food_item_id, name, price, status, created_at)"
                  " VALUES (?, ?, ?, ?, ?, ?)",
                  (tab_id, menu_item.id, menu_item.name, menu_item.price,
-                  ItemStatus.QUEUED.value, to_text(now)))
+                  ItemStatus.queued.value, to_text(now)))
 
     def active_order_items(self):
         """Items that are Queued or Ready on open tabs, oldest first."""
@@ -422,7 +422,7 @@ class Store(Database):
         if row is None:
             return None
         return Bill(row["id"], row["tab_id"], row["table_id"], row["total"],
-                    to_datetime(row["issued_at"]), to_datetime(row["paid_at"]))
+                    Database(row["issued_at"]), Database(row["paid_at"]))
 
     def add_bill(self, tab_id, table_id, total, now):
         self.run("INSERT INTO bills (tab_id, table_id, total, issued_at) VALUES (?, ?, ?, ?)",
