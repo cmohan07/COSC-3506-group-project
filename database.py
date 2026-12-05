@@ -173,3 +173,283 @@ class Database:
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+# todo: resolve reference issues
+class Store(Database):
+    # Short names used by the methods below: run = change data, all/one = read rows.
+    def run(self, sql, params=()):
+        return self.execute(sql, params)
+
+    def all(self, sql, params=()):
+        return self.query(sql, params)
+
+    def one(self, sql, params=()):
+        return self.query_one(sql, params)
+
+    # --------------------------------------------------------- employees
+    def _employee(self, row):
+        revoked = [r["permission"] for r in self.all(
+            "SELECT permission FROM revoked_permissions WHERE employee_id = ?", (row["id"],))]
+        return make_employee(
+            row["role"], id=row["id"], name=row["name"], username=row["username"],
+            password_hash=row["password_hash"], contact=row["contact"],
+            required_hours=row["required_hours"], active=bool(row["active"]),
+            activity=row["activity"], revoked=revoked)
+
+    def add_employee(self, employee):
+        employee.id = self.run(
+            "INSERT INTO employees (name, username, password_hash, role, contact, required_hours)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (employee.name, employee.username, employee.password_hash,
+             employee.role.value, employee.contact, employee.required_hours))
+        return employee
+
+    def save_employee(self, employee):
+        self.run("UPDATE employees SET name=?, password_hash=?, contact=?, required_hours=?, active=?"
+                 " WHERE id=?",
+                 (employee.name, employee.password_hash, employee.contact,
+                  employee.required_hours, int(employee.active), employee.id))
+
+    def get_employee(self, employee_id):
+        row = self.one("SELECT * FROM employees WHERE id = ?", (employee_id,))
+        if row is None:
+            raise RuleViolation("That employee does not exist.")
+        return self._employee(row)
+
+    def find_employee(self, username):
+        """Returns the employee, or None if the username does not exist."""
+        row = self.one("SELECT * FROM employees WHERE username = ?", (username,))
+        return self._employee(row) if row else None
+
+    def list_employees(self, role=None, active_only=False):
+        sql = "SELECT * FROM employees WHERE 1 = 1"
+        params = []
+        if role:
+            sql += " AND role = ?"
+            params.append(Role(role).value)
+        if active_only:
+            sql += " AND active = 1"
+        return [self._employee(r) for r in self.all(sql + " ORDER BY name", params)]
+
+    def set_revoked(self, employee_id, revoked):
+        with self.transaction():
+            self.run("DELETE FROM revoked_permissions WHERE employee_id = ?", (employee_id,))
+            for permission in revoked:
+                self.run("INSERT INTO revoked_permissions VALUES (?, ?)", (employee_id, permission))
+
+    def set_activity(self, employee_id, activity):
+        self.run("UPDATE employees SET activity = ? WHERE id = ?", (activity, employee_id))
+
+    def get_login_state(self, employee_id):
+        """Returns (failed attempts, blocked-until datetime or None)."""
+        row = self.one("SELECT failed_attempts, locked_until FROM employees WHERE id = ?", (employee_id,))
+        return row["failed_attempts"], to_datetime(row["locked_until"])
+
+    def set_login_state(self, employee_id, failed_attempts, locked_until):
+        self.run("UPDATE employees SET failed_attempts = ?, locked_until = ? WHERE id = ?",
+                 (failed_attempts, to_text(locked_until), employee_id))
+
+    # -------------------------------------------- hours and activity log
+    def clock_in(self, employee_id, now):
+        self.run("INSERT INTO hours_records (employee_id, clock_in) VALUES (?, ?)",
+                 (employee_id, to_text(now)))
+
+    def clock_out(self, employee_id, now):
+        self.run("UPDATE hours_records SET clock_out = ? WHERE employee_id = ? AND clock_out IS NULL",
+                 (to_text(now), employee_id))
+
+    def is_clocked_in(self, employee_id):
+        row = self.one("SELECT 1 FROM hours_records WHERE employee_id = ? AND clock_out IS NULL",
+                       (employee_id,))
+        return row is not None
+
+    def hours_between(self, start, end, now):
+        """Returns {employee name: hours worked}. A shift still open counts until `now`."""
+        totals = {}
+        rows = self.all(
+            "SELECT e.name, h.clock_in, h.clock_out FROM hours_records h"
+            " JOIN employees e ON e.id = h.employee_id WHERE h.clock_in >= ? AND h.clock_in < ?",
+            (to_text(start), to_text(end)))
+        for row in rows:
+            finished = to_datetime(row["clock_out"]) or now
+            hours = (finished - to_datetime(row["clock_in"])).total_seconds() / 3600
+            totals[row["name"]] = totals.get(row["name"], 0) + hours
+        return totals
+
+    def log_activity(self, employee_id, activity, now):
+        self.run("INSERT INTO activity_records (employee_id, activity, at) VALUES (?, ?, ?)",
+                 (employee_id, activity, to_text(now)))
+
+    def recent_activity(self, limit):
+        return self.all(
+            "SELECT a.at, a.activity, e.name FROM activity_records a"
+            " JOIN employees e ON e.id = a.employee_id ORDER BY a.id DESC LIMIT ?", (limit,))
+
+    # ------------------------------------------------------------ tables
+    def _table(self, row):
+        return Table(row["id"], row["number"], TableStatus(row["status"]))
+
+    def add_table(self, number):
+        self.run("INSERT INTO tables_ (number) VALUES (?)", (number,))
+
+    def list_tables(self):
+        return [self._table(r) for r in self.all("SELECT * FROM tables_ ORDER BY number")]
+
+    def get_table(self, table_id):
+        row = self.one("SELECT * FROM tables_ WHERE id = ?", (table_id,))
+        if row is None:
+            raise RuleViolation("That table does not exist.")
+        return self._table(row)
+
+    def set_table_status(self, table_id, status):
+        self.run("UPDATE tables_ SET status = ? WHERE id = ?", (status.value, table_id))
+
+    # Waiter assignments. A row with released_at empty is the current one.
+    def assign_waiter(self, table_id, waiter_id, now):
+        self.run("INSERT INTO table_assignments (table_id, waiter_id, assigned_at) VALUES (?, ?, ?)",
+                 (table_id, waiter_id, to_text(now)))
+
+    def waiter_of_table(self, table_id):
+        """Id of the waiter serving this table, or None."""
+        row = self.one("SELECT waiter_id FROM table_assignments WHERE table_id = ? AND released_at IS NULL",
+                       (table_id,))
+        return row["waiter_id"] if row else None
+
+    def table_of_waiter(self, waiter_id):
+        """Id of the table this waiter is serving, or None."""
+        row = self.one("SELECT table_id FROM table_assignments WHERE waiter_id = ? AND released_at IS NULL",
+                       (waiter_id,))
+        return row["table_id"] if row else None
+
+    def release_waiter(self, table_id, now):
+        self.run("UPDATE table_assignments SET released_at = ? WHERE table_id = ? AND released_at IS NULL",
+                 (to_text(now), table_id))
+
+    # Busboy cleaning assignments, same idea.
+    def assign_busboy(self, table_id, busboy_id, now):
+        self.run("INSERT INTO cleaning_assignments (table_id, busboy_id, assigned_at) VALUES (?, ?, ?)",
+                 (table_id, busboy_id, to_text(now)))
+
+    def busboy_of_table(self, table_id):
+        row = self.one("SELECT busboy_id FROM cleaning_assignments WHERE table_id = ? AND completed_at IS NULL",
+                       (table_id,))
+        return row["busboy_id"] if row else None
+
+    def table_of_busboy(self, busboy_id):
+        row = self.one("SELECT table_id FROM cleaning_assignments WHERE busboy_id = ? AND completed_at IS NULL",
+                       (busboy_id,))
+        return row["table_id"] if row else None
+
+    def finish_cleaning(self, table_id, now):
+        self.run("UPDATE cleaning_assignments SET completed_at = ? WHERE table_id = ? AND completed_at IS NULL",
+                 (to_text(now), table_id))
+
+    # -------------------------------------------------------------- menu
+    def add_category(self, name):
+        return self.run("INSERT INTO menu_categories (name) VALUES (?)", (name,))
+
+    def add_menu_item(self, category_id, name, price):
+        self.run("INSERT INTO food_items (category_id, name, price) VALUES (?, ?, ?)",
+                 (category_id, name, price))
+
+    def categories(self):
+        return [MenuCategory(r["id"], r["name"]) for r in self.all("SELECT * FROM menu_categories ORDER BY id")]
+
+    def menu_items(self, category_id=None):
+        sql, params = "SELECT * FROM food_items", ()
+        if category_id is not None:
+            sql, params = sql + " WHERE category_id = ?", (category_id,)
+        rows = self.all(sql + " ORDER BY id", params)
+        return [MenuItem(r["id"], r["category_id"], r["name"], r["price"]) for r in rows]
+
+    def get_menu_item(self, item_id):
+        row = self.one("SELECT * FROM food_items WHERE id = ?", (item_id,))
+        if row is None:
+            raise RuleViolation("That menu item does not exist.")
+        return MenuItem(row["id"], row["category_id"], row["name"], row["price"])
+
+    # ------------------------------------------------------ tabs and orders
+    ITEM_SQL = ("SELECT o.*, t.table_id AS table_id, tb.number AS table_number FROM order_items o"
+                " JOIN tabs t ON t.id = o.tab_id JOIN tables_ tb ON tb.id = t.table_id")
+
+    def _order_item(self, row):
+        return OrderItem(row["id"], row["tab_id"], row["name"], row["price"], ItemStatus(row["status"]),
+                         to_datetime(row["created_at"]), row["table_id"], row["table_number"])
+
+    def open_tab(self, table_id, now):
+        self.run("INSERT INTO tabs (table_id, opened_at) VALUES (?, ?)", (table_id, to_text(now)))
+
+    def get_open_tab(self, table_id):
+        """The tab of the table's current guests (with its items), or None."""
+        row = self.one("SELECT * FROM tabs WHERE table_id = ? AND closed_at IS NULL", (table_id,))
+        if row is None:
+            return None
+        items = self.all(self.ITEM_SQL + " WHERE o.tab_id = ? ORDER BY o.id", (row["id"],))
+        return Tab(row["id"], row["table_id"], [self._order_item(r) for r in items])
+
+    def close_tab(self, tab_id, now):
+        self.run("UPDATE tabs SET closed_at = ? WHERE id = ?", (to_text(now), tab_id))
+
+    def add_order_item(self, tab_id, menu_item, now):
+        self.run("INSERT INTO order_items (tab_id, food_item_id, name, price, status, created_at)"
+                 " VALUES (?, ?, ?, ?, ?, ?)",
+                 (tab_id, menu_item.id, menu_item.name, menu_item.price,
+                  ItemStatus.QUEUED.value, to_text(now)))
+
+    def active_order_items(self):
+        """Items that are Queued or Ready on open tabs, oldest first."""
+        rows = self.all(self.ITEM_SQL + " WHERE t.closed_at IS NULL AND o.status IN ('Queued', 'Ready')"
+                        " ORDER BY o.created_at, o.id")
+        return [self._order_item(r) for r in rows]
+
+    def set_item_status(self, item_ids, status):
+        for item_id in item_ids:
+            self.run("UPDATE order_items SET status = ? WHERE id = ?", (status.value, item_id))
+
+    def popular_items(self, start, end):
+        """[(item name, times ordered)] with the most popular first."""
+        rows = self.all("SELECT name, COUNT(*) AS n FROM order_items WHERE created_at >= ? AND created_at < ?"
+                        " GROUP BY name ORDER BY n DESC, name", (to_text(start), to_text(end)))
+        return [(r["name"], r["n"]) for r in rows]
+
+    # ------------------------------------------------------ bills, payments
+    def _bill(self, row):
+        if row is None:
+            return None
+        return Bill(row["id"], row["tab_id"], row["table_id"], row["total"],
+                    to_datetime(row["issued_at"]), to_datetime(row["paid_at"]))
+
+    def add_bill(self, tab_id, table_id, total, now):
+        self.run("INSERT INTO bills (tab_id, table_id, total, issued_at) VALUES (?, ?, ?, ?)",
+                 (tab_id, table_id, total, to_text(now)))
+
+    def get_bill(self, tab_id):
+        return self._bill(self.one("SELECT * FROM bills WHERE tab_id = ?", (tab_id,)))
+
+    def add_payment(self, bill_id, amount, method, now):
+        self.run("INSERT INTO payments (bill_id, amount, method, paid_at) VALUES (?, ?, ?, ?)",
+                 (bill_id, amount, method, to_text(now)))
+        self.run("UPDATE bills SET paid_at = ? WHERE id = ?", (to_text(now), bill_id))
+
+    def bills_between(self, start, end):
+        rows = self.all("SELECT * FROM bills WHERE issued_at >= ? AND issued_at < ? ORDER BY issued_at",
+                        (to_text(start), to_text(end)))
+        return [self._bill(r) for r in rows]
+
+    def payments_between(self, start, end):
+        """[(date as text, amount)] for payments made in the period."""
+        rows = self.all("SELECT paid_at, amount FROM payments WHERE paid_at >= ? AND paid_at < ? ORDER BY paid_at",
+                        (to_text(start), to_text(end)))
+        return [(r["paid_at"][:10], r["amount"]) for r in rows]
+
+    # ------------------------------------------------------------ events
+    def add_event(self, text, role, employee_id, now):
+        self.run("INSERT INTO notifications (event, created_at, audience_role, audience_employee)"
+                 " VALUES (?, ?, ?, ?)", (text, to_text(now), role, employee_id))
+
+    def latest_event_id(self):
+        return self.one("SELECT COALESCE(MAX(id), 0) AS m FROM notifications")["m"]
+
+    def events_since(self, last_id):
+        rows = self.all("SELECT * FROM notifications WHERE id > ? ORDER BY id", (last_id,))
+        return [Event(r["id"], r["event"], r["audience_role"], r["audience_employee"]) for r in rows]
