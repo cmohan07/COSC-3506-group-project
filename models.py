@@ -128,7 +128,7 @@ def make_employee(role, **details):
     :param details: Details of the role, unpacked from dictionary with ** operator
     :return: Newly created employee
     """
-    return employee_classes[Role.role](**details)
+    return employee_classes[Role(role)](**details)
 
 @dataclass
 class Table:
