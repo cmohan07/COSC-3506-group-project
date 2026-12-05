@@ -38,3 +38,44 @@ class Permissions:
 restricted_waiter_activites = [Permissions.add_order_items, Permissions.create_bill]
 
 
+class Employee:
+    """
+    All actors are children of this class
+    """
+    role = None
+    permissions = []
+    pages = []
+
+    def __init__(self, name, username, id=None, password_hash="", contact="", required_hours=0.0, active=True,
+                 activity="Working", revoked=None):
+        self.name = name
+        self.username = username
+        self.id = id
+        self.password_hash = password_hash
+        self.contact = contact
+        self.required_hours = required_hours
+        self.active = active
+        self.activity = activity
+        self.revoked = revoked or []  # Manager configured permissions
+
+    def get_available_permission(self, permission):
+        """
+        Returns permissions given to an employee that dictates what they can or cannot do.
+        :param permission: Permissions configured by Manager
+        :return: Permissions given to employee
+        """
+        return permission in self.permissions and permission not in self.revoked
+
+    def require_permission(self, permission, action):
+        """
+        Throw an error if employee does some inappropriate action
+        :param permission: Permissions available to employee
+        :param action: Action employee is forbidden from doing
+        :return: Throw an error if employee does some inappropriate action
+        """
+
+        if not self.get_available_permission(permission):
+            raise Exception(f"You are not allowed to {action}!")
+
+
+
