@@ -113,8 +113,8 @@ class Busboy(Employee):
     pages = ["Floor", "Cleaning"]
 
 class Cook(Employee):
-    role = Role.COOK
-    permissions = [Permission.VIEW_QUEUE, Permission.DEQUEUE_ITEMS]
+    role = Role.cook
+    permissions = [Permissions.view_queue, Permissions.dequeue_items]
     pages = ["Kitchen queue"]
 
 
