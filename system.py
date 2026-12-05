@@ -6,6 +6,7 @@ from auth import AuthService, hash_password
 from clock import Clock
 from events import EventService
 from models import Role, make_employee
+from database import Store
 
 
 # (role, name, username, password). Demo logins for development only. Change them for real use.
@@ -32,11 +33,11 @@ class RestaurantSystem:
         self.db = Store(db_path)
         self.events = EventService(self.db, self.clock)
         self.auth = AuthService(self.db, self.clock)
-        self.staff = StaffService(self.db, self.clock, self.events)
-        self.floor = FloorService(self.db, self.clock, self.events)
-        self.orders = OrderService(self.db, self.clock, self.events)
-        self.billing = BillingService(self.db, self.clock, self.events)
-        self.reports = ReportService(self.db, self.clock)
+        #self.staff = StaffService(self.db, self.clock, self.events)
+        #self.floor = FloorService(self.db, self.clock, self.events)
+        #self.orders = OrderService(self.db, self.clock, self.events)
+        #self.billing = BillingService(self.db, self.clock, self.events)
+        #self.reports = ReportService(self.db, self.clock)
         if self.db.is_empty():
             self.add_demo_data()
 
