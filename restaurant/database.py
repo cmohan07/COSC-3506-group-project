@@ -12,8 +12,8 @@ from typing import Iterable, Optional
 
 from pandas import to_datetime
 
-from errors import RuleViolation
-from models import (
+from restaurant.errors import RuleViolation
+from restaurant.models import (
     Bill, Event, ItemStatus, MenuCategory, MenuItem, OrderItem, Role, Tab, Table, TableStatus,
     make_employee,
 )

@@ -1,5 +1,5 @@
-from errors import PermissionDenied, RuleViolation
-from models import ItemStatus, Permissions, QueueEntry, Role, TableStatus
+from restaurant.errors import PermissionDenied, RuleViolation
+from restaurant.models import ItemStatus, Permissions, QueueEntry, Role, TableStatus
 
 class OrderService:
     def __init__(self, db, clock, events):

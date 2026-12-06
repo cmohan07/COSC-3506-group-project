@@ -1,8 +1,8 @@
 import streamlit as st
-from state import current_employee, get_system, session
-from errors import RestaurantError, SessionExpired
-from system import DEMO_ACCOUNTS
-from pages import PAGES, REFRESH_EVERY
+from ui.state import current_employee, get_system, session
+from restaurant.errors import RestaurantError, SessionExpired
+from restaurant.system import DEMO_ACCOUNTS
+from ui.pages import PAGES, REFRESH_EVERY
 
 st.set_page_config(page_title="Restaurant Automation", layout="wide")
 system = get_system()

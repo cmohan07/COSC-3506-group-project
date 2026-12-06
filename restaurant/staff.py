@@ -1,6 +1,6 @@
-from auth import hash_password
-from errors import RuleViolation
-from models import Permissions, restricted_waiter_activities, Role, make_employee
+from restaurant.auth import hash_password
+from restaurant.errors import RuleViolation
+from restaurant.models import Permissions, restricted_waiter_activities, Role, make_employee
 
 activities = ["Working", "On break"]
 

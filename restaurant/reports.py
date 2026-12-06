@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
-from errors import RuleViolation
-from models import Permissions
+from restaurant.errors import RuleViolation
+from restaurant.models import Permissions
 
 report_names = ["Sales", "Revenue", "Employee Hours", "Popular items"]
 periods = ["Day", "Week", "Month"]

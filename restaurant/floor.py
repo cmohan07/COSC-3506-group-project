@@ -1,6 +1,6 @@
 from dataclasses import dataclass
-from errors import RuleViolation
-from models import Permissions, Role, TableStatus, Employee, Table
+from restaurant.errors import RuleViolation
+from restaurant.models import Permissions, Role, TableStatus
 
 
 @dataclass

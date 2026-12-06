@@ -4,8 +4,8 @@ from datetime import date
 
 import streamlit as st
 
-from models import ItemStatus, Permissions, restricted_waiter_activities, Role, TableStatus
-from reports import periods, report_names
+from restaurant.models import ItemStatus, Permissions, restricted_waiter_activities, Role, TableStatus
+from restaurant.reports import periods, report_names
 from state import attempt, current_employee, get_system, show_msg
 
 # REQ5: the live parts of a screen re-read the database this often.
