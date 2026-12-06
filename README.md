@@ -45,6 +45,13 @@ Given more time, more resources, and more technical knowledge, we would have lov
    
 Important: On first run, the app creates a `restaurant.db` file. If you would like to run the program multiple times, we recommend deleting the db file so that any stale data will be erased on the next run.
 
+Initially, only demo accounts provided with the program are available for use. If you would like to create an account for yourself in the system, do the following:
+- Login to the dummy (demo) manager account
+- Go to the sidebar and click `Employees`
+- Go to `create profile` and fill out the fields with whatever information you desire.
+- Click on `save profile`
+- Log out of the system and log back in with the info you previously entered.
+
 ---
 
 ## Running Tests
