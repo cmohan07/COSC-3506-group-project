@@ -51,7 +51,7 @@ def call_service(action, success_message, *arguments):
     st.session_state["message"] = success_message
     st.rerun()
 
- def attempt(action, success_message, *arguments):
+def attempt(action, success_message, *arguments):
     """
     Call a service method with arguments
     :param action: Service method to call
