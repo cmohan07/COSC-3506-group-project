@@ -9,9 +9,14 @@ class Role(Enum):
     cook = "Cook"
 
 class TableStatus(Enum):
-    ready = ["Ready", "#8fd18f"]    # Hex for colour green
-    occupied = ["Occupied", "#ffe066"]  # Hex for colour red
-    dirty = ["Dirty", "ee8a84"] # Hex for colour yellow
+    ready = "Ready"
+    occupied = "Occupied"
+    dirty = "Dirty"
+
+    @property
+    def colour(self):
+        colours = {"Ready": "#8fd18f", "Occupied": "#ffe066", "Dirty": "#ee8a84"}
+        return colours[self.value]
 
 class ItemStatus(Enum):
     queued = "Queued"
