@@ -15,7 +15,7 @@ Many parts of the program were generated with Generative AI, as we did not have 
 
 Not ALL code was generated with AI, however.
 
-Classes or methods generated with AI are disclosed through comments at the beginning of a file for classes, or within the docstring for methods.
+Classes and methods generated with AI are disclosed through comments at the beginning of a file for classes, or within the docstring for methods.
 
 Given more time, more resources, and more technical knowledge, we would have loved to be able to program this project entirely from scratch without the use of any form of AI.
 
