@@ -130,10 +130,10 @@ class FloorService:
 
     def assign_busboy(self, host, table_id, busboy_id):
         """
-
-        :param host:
-        :param table_id:
-        :param busboy_id:
+        Assigns a busboy to a table in need of cleaning
+        :param host: Host employee who performs operation
+        :param table_id: ID of table to be cleaned
+        :param busboy_id: ID of busboy to be assigned to clean table
         :return:
         """
         host.require(Permissions.assign_staff, "assign staff")
