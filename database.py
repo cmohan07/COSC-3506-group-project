@@ -9,6 +9,9 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Iterable, Optional
+
+from pandas import to_datetime
+
 from errors import RuleViolation
 from models import (
     Bill, Event, ItemStatus, MenuCategory, MenuItem, OrderItem, Role, Tab, Table, TableStatus,
@@ -248,7 +251,7 @@ class Store(Database):
     def get_login_state(self, employee_id):
         """Returns (failed attempts, blocked-until datetime or None)."""
         row = self.one("SELECT failed_attempts, locked_until FROM employees WHERE id = ?", (employee_id,))
-        return row["failed_attempts"], Database(row["locked_until"])
+        return row["failed_attempts"], to_datetime(row["locked_until"])
 
     def set_login_state(self, employee_id, failed_attempts, locked_until):
         self.run("UPDATE employees SET failed_attempts = ?, locked_until = ? WHERE id = ?",
