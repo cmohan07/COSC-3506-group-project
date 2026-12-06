@@ -87,7 +87,7 @@ class Manager(Employee):
                    Permissions.view_activities,
                    Permissions.view_floor
                    ]
-    pages = ["Floor", "Employees", "Activity", "Waiter Permissions", "Reports"]
+    pages = ["Floor", "Employees", "Activity", "Waiter permissions", "Reports"]
 
 class Host(Employee):
     role = Role.host
