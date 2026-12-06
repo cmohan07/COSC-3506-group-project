@@ -223,7 +223,7 @@ class Store(Database):
 
     def find_employee(self, username):
         """Returns the employee, or None if the username does not exist."""
-        row = self.one("SELECT * FROM employees WHERE username = ?", (username,))
+        row = self.one("SELECT * FROM employees WHERE username = ? COLLATE NOCASE", (username,))
         return self._employee(row) if row else None
 
     def list_employees(self, role=None, active_only=False):

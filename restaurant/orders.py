@@ -51,26 +51,27 @@ class OrderService:
         :return:
         """
         waiter.require_permission(Permissions.add_order_items, "add items (Manager has restricted this action)")
-        table, tab = self.select_table(waiter, table_id)
+        with self.db.transaction():   # checks and writes under one lock: two clicks cannot both pass
+            table, tab = self.select_table(waiter, table_id)
 
-        if quantity < 1:
-            raise RuleViolation("The quantity of food items must be at least 1!")
+            if quantity < 1:
+                raise RuleViolation("The quantity of food items must be at least 1!")
 
-        if self.db.get_bill(tab.id) is not None:
-            raise RuleViolation(f"Table {table.number} has already been billed!")
+            if self.db.get_bill(tab.id) is not None:
+                raise RuleViolation(f"Table {table.number} has already been billed!")
 
-        menu_item = self.db.get_menu_item(menu_item_id)
-        now = self.clock.now()
+            menu_item = self.db.get_menu_item(menu_item_id)
+            now = self.clock.now()
 
-        with self.db.transaction():
-            for _ in range(quantity):
-                self.db.add_order_item(tab.id, menu_item, now)
-            if quantity == 1:
-                label = menu_item.name
-            else:
-                label = f"{menu_item.name} ({quantity})"
+            with self.db.transaction():
+                for _ in range(quantity):
+                    self.db.add_order_item(tab.id, menu_item, now)
+                if quantity == 1:
+                    label = menu_item.name
+                else:
+                    label = f"{menu_item.name} ({quantity})"
 
-            self.events.notify(f"New order for Table {table.number}: {label}", role=Role.cook)
+                self.events.notify(f"New order for Table {table.number}: {label}", role=Role.cook)
 
 
     def queue_entries(self, viewer, status):
@@ -115,24 +116,25 @@ class OrderService:
         :return:
         """
         cook.require_permission(Permissions.dequeue_items, "remove items from the queue")
-        waiting = {item.id: item for item in self.db.active_order_items()}
-        chosen = [waiting.get(item_id) for item_id in item_ids]
+        with self.db.transaction():   # checks and writes under one lock: two clicks cannot both pass
+            waiting = {item.id: item for item in self.db.active_order_items()}
+            chosen = [waiting.get(item_id) for item_id in item_ids]
 
-        if len(chosen) == 0 or any(i is None or i.status is not ItemStatus.queued for i in chosen):
-            raise RuleViolation("Those items are no longer waiting in the queue.")
+            if len(chosen) == 0 or any(i is None or i.status is not ItemStatus.queued for i in chosen):
+                raise RuleViolation("Those items are no longer waiting in the queue.")
 
-        first = chosen[0]
-        label = first.name if len(chosen) == 1 else f"{first.name} ({len(chosen)})"
-        waiter_id = self.db.waiter_of_table(first.table_id)
+            first = chosen[0]
+            label = first.name if len(chosen) == 1 else f"{first.name} ({len(chosen)})"
+            waiter_id = self.db.waiter_of_table(first.table_id)
 
-        with self.db.transaction():
-            self.db.set_item_status(item_ids, ItemStatus.ready)
-            text = f"Table {first.table_number}: {label} is ready to collect."
+            with self.db.transaction():
+                self.db.set_item_status(item_ids, ItemStatus.ready)
+                text = f"Table {first.table_number}: {label} is ready to collect."
 
-            if waiter_id:
-                self.events.notify(text, employee_id=waiter_id)
-            else:
-                self.events.notify(text, role=Role.waiter)
+                if waiter_id:
+                    self.events.notify(text, employee_id=waiter_id)
+                else:
+                    self.events.notify(text, role=Role.waiter)
 
 
     def mark_served(self, waiter, item_ids):
@@ -143,15 +145,16 @@ class OrderService:
         :return:
         """
         waiter.require_permission(Permissions.view_queue, "collect orders")
-        table_id = self.db.table_of_waiter(waiter.id)
-        active = {item.id: item for item in self.db.active_order_items()}
-        chosen = [active.get(item_id) for item_id in item_ids]
+        with self.db.transaction():   # checks and writes under one lock: two clicks cannot both pass
+            table_id = self.db.table_of_waiter(waiter.id)
+            active = {item.id: item for item in self.db.active_order_items()}
+            chosen = [active.get(item_id) for item_id in item_ids]
 
-        for item in chosen:
-            if item is None or item.table_id != table_id or item.status is not ItemStatus.ready:
+            for item in chosen:
+                if item is None or item.table_id != table_id or item.status is not ItemStatus.ready:
+                    raise RuleViolation("Those items are not ready for your table.")
+
+            if len(chosen) == 0:
                 raise RuleViolation("Those items are not ready for your table.")
 
-        if len(chosen) == 0:
-            raise RuleViolation("Those items are not ready for your table.")
-
-        self.db.set_item_status(item_ids, ItemStatus.served)
+            self.db.set_item_status(item_ids, ItemStatus.served)

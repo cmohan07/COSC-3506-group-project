@@ -77,6 +77,10 @@ class AuthService:
         if now - session.last_activity > self.IDLE_LIMIT:
             self.logout(session)
             raise SessionExpired("You were away for a while. Please log in again.")
+        employee = self.db.get_employee(session.employee.id)
+        if not employee.active:
+            self.logout(session)
+            raise SessionExpired("Your account has been deactivated. Please contact a manager.")
         session.last_activity = now
 
     def logout(self, session):

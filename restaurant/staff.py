@@ -10,6 +10,16 @@ class StaffService:
         self.clock = clock
         self.events = events
 
+    @staticmethod
+    def _valid_hours(value):
+        try:
+            hours = float(value)
+        except (TypeError, ValueError):
+            raise RuleViolation("Required hours must be a number.")
+        if hours < 0 or hours != hours:
+            raise RuleViolation("Required hours cannot be negative.")
+        return hours
+
     def add_profile(self, manager, role, name, username, password, contact="", required_hours=0.0):
         """
         Allows managers to create profiles for employees.
@@ -35,12 +45,13 @@ class StaffService:
         if self.db.find_employee(username) is not None:
             raise RuleViolation(f"Username {username} is already in use!")
 
+        required_hours = self._valid_hours(required_hours)
         employee = make_employee(role,
                                  name=name,
                                  username=username,
                                  password_hash=hash_password(password),
                                  contact=contact.strip(),
-                                 required_hours=float(required_hours)
+                                 required_hours=required_hours
                                 )
 
         return self.db.add_employee(employee)
@@ -69,7 +80,7 @@ class StaffService:
             employee.contact = contact.strip()
 
         if required_hours is not None:
-            employee.required_hours = float(required_hours)
+            employee.required_hours = self._valid_hours(required_hours)
 
         if password:
             if len(password) < 6:
@@ -77,6 +88,8 @@ class StaffService:
             employee.password_hash = hash_password(password)
 
         if active is not None:
+            if not active and employee.id == manager.id:
+                raise RuleViolation("You cannot deactivate your own account.")
             employee.active = active
 
         self.db.save_employee(employee)
