@@ -21,10 +21,10 @@ class FloorService:
         :param viewer: Employee who performs the operation
         :return: List of tables
         """
-        viewer.require(Permissions.view_floor, "view the floor")
+        viewer.require_permission(Permissions.view_floor, "view the floor")
         entries = []
 
-        for table in self.db.list.tables():
+        for table in self.db.list_tables():
             entry = FloorEntry(table)
             waiter_id = self.db.waiter_of_table(table.id)
             busboy_id = self.db.busboy_of_table(table.id)
@@ -72,7 +72,7 @@ class FloorService:
         """
         free = []
 
-        for waiter in self.db.list_employee(Role.waiter, active_only=True):
+        for waiter in self.db.list_employees(Role.waiter, active_only=True):
             if self.db.is_clocked_in(waiter.id) and self.db.table_of_waiter(waiter.id) is None:
                 free.append(waiter)
 
@@ -86,8 +86,8 @@ class FloorService:
         """
         free = []
 
-        for busboy in self.db.list_employee(Role.busboy, active_only=True):
-            if self.db.is_clocked_in(busboy) and self.db.table_of_busboy(busboy) is None:
+        for busboy in self.db.list_employees(Role.busboy, active_only=True):
+            if self.db.is_clocked_in(busboy.id) and self.db.table_of_busboy(busboy.id) is None:
                 free.append(busboy)
 
         return free
@@ -118,7 +118,7 @@ class FloorService:
         current = self.db.table_of_waiter(waiter.id)
         if current:
             number = self.db.get_table(current).number
-            raise RuleViolation(f"{waiter.name} already has Table {table.number}, only one waiter can be assigned to a table at a time!")
+            raise RuleViolation(f"{waiter.name} already has Table {number}, only one waiter can be assigned to a table at a time!")
 
         now = self.clock.now()
         with self.db.transaction():
@@ -130,13 +130,13 @@ class FloorService:
 
     def assign_busboy(self, host, table_id, busboy_id):
         """
-
-        :param host:
-        :param table_id:
-        :param busboy_id:
+        Assigns a busboy to a table in need of cleaning
+        :param host: Host employee who performs operation
+        :param table_id: ID of table to be cleaned
+        :param busboy_id: ID of busboy to be assigned to clean table
         :return:
         """
-        host.require(Permissions.assign_staff, "assign staff")
+        host.require_permission(Permissions.assign_staff, "assign staff")
         table = self.db.get_table(table_id)
         busboy = self.db.get_employee(busboy_id)
 
@@ -173,10 +173,10 @@ class FloorService:
         if self.db.busboy_of_table(table.id) != busboy.id:
             raise RuleViolation(f"Table {table.number} is not assigned to you for cleaning!")
 
-        with self.db.transaction:
+        with self.db.transaction():
             self.db.finish_cleaning(table.id, self.clock.now())
             self.db.set_table_status(table.id, TableStatus.ready)
-            self.events.notify(f"Table {table.id} is now Ready.")
+            self.events.notify(f"Table {table.number} is now Ready.")
 
 
     def vacate(self, table, now):
@@ -188,7 +188,7 @@ class FloorService:
         """
         tab = self.db.get_open_tab(table.id)
 
-        if tab is not None and len(tab.items > 0):
+        if tab is not None and len(tab.items) > 0:
             bill = self.db.get_bill(tab.id)
             if bill is None or bill.paid_at is None:
                 raise RuleViolation(f"Table {table.number} has an unpaid tab! Please notify the waiter to bill and then close the table.")
@@ -214,19 +214,19 @@ class FloorService:
             self.complete_cleaning(actor, table_id)
             return
 
-        actor.require(Permissions.set_table_status, "change table status")
+        actor.require_permission(Permissions.set_table_status, "change table status")
         if new_status is table.status:
             raise RuleViolation(f"Table {table.number} is already {new_status.value}!")
 
         now = self.clock.now()
 
-        with self.db.transaction:
+        with self.db.transaction():
             if table.status is TableStatus.occupied:
                 self.vacate(table, now)
             if new_status is TableStatus.occupied:
                 if table.status is TableStatus.dirty:
                     raise RuleViolation(f"Table {table.number} is dirty. Please clean it before seating customers!")
-                self.db.open_table(table.id, now)
+                self.db.open_tab(table.id, now)
             if new_status is TableStatus.ready:
                 self.db.finish_cleaning(table.id, now)
 

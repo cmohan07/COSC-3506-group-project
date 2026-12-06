@@ -29,7 +29,7 @@ class StaffService:
         if name == "" or username == "":
             raise RuleViolation("Profiles need a name and username!")
 
-        if len(password < 6):
+        if len(password) < 6:
             raise RuleViolation("Please enter a password with more than 6 characters.")
 
         if self.db.find_employee(username) is not None:
@@ -57,7 +57,7 @@ class StaffService:
         :param active: Status of profile to update
         :return: Updated existing profile in DB
         """
-        manager.require(Permissions.manage_profiles, "change profiles")
+        manager.require_permission(Permissions.manage_profiles, "change profiles")
         employee = self.db.get_employee(employee_id)
 
         if name is not None:
@@ -97,7 +97,7 @@ class StaffService:
         :param manager: Manager to perform operation
         :return:
         """
-        manager.require(Permissions.view_activities, "track employee activities")
+        manager.require_permission(Permissions.view_activities, "track employee activities")
         rows = []
 
         for employee in self.db.list_employees(active_only=True):
@@ -107,13 +107,14 @@ class StaffService:
                          "Activity": employee.activity if logged_in else "Away"})
         return rows
 
-    def activity_logs(self, manager, limit=50):
+    def activity_log(self, manager, limit=50):
         """
         Provides manager with a log of activities performed in the system
         :param manager: Manager to perform operation
         :param limit: Max amount of logs to show
         :return: Employees activity log
         """
+        manager.require_permission(Permissions.view_activities, "track employee activities")
         return [{"When": row["at"].replace("T", " ")[:16], "Employee": row["name"], "Activity": row["activity"]}
                 for row in self.db.recent_activity(limit)]
 
@@ -140,7 +141,7 @@ class StaffService:
         :param allowed: List of permissions available
         :return: Updated permitted activities for waiters
         """
-        manager.require(Permissions.manage_profiles, "authorise waiter activities")
+        manager.require_permission(Permissions.manage_profiles, "authorise waiter activities")
         waiter = self.db.get_employee(waiter_id)
 
         if waiter.role is not Role.waiter:

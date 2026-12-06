@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from enum import Enum
 
+from restaurant.errors import PermissionDenied
+
 class Role(Enum):
     manager = "Manager"
     host = "Host"
@@ -9,9 +11,14 @@ class Role(Enum):
     cook = "Cook"
 
 class TableStatus(Enum):
-    ready = ["Ready", "#8fd18f"]    # Hex for colour green
-    occupied = ["Occupied", "#ffe066"]  # Hex for colour red
-    dirty = ["Dirty", "ee8a84"] # Hex for colour yellow
+    ready = "Ready"
+    occupied = "Occupied"
+    dirty = "Dirty"
+
+    @property
+    def colour(self):
+        colours = {"Ready": "#8fd18f", "Occupied": "#ffe066", "Dirty": "#ee8a84"}
+        return colours[self.value]
 
 class ItemStatus(Enum):
     queued = "Queued"
@@ -72,17 +79,17 @@ class Employee:
         """
 
         if not self.get_available_permission(permission):
-            raise Exception(f"You are not allowed to {action}!")
+            raise PermissionDenied(f"You are not allowed to {action}.")
 
 
 class Manager(Employee):
     role = Role.manager
-    permissions = [Permissions.view_floor,
+    permissions = [Permissions.manage_profiles,
+                   Permissions.view_floor,
                    Permissions.view_reports,
-                   Permissions.view_activities,
-                   Permissions.view_floor
+                   Permissions.view_activities
                    ]
-    pages = ["Floor", "Employee", "Activity", "Waiter Permissions", "Reports"]
+    pages = ["Floor", "Employees", "Activity", "Waiter permissions", "Reports"]
 
 class Host(Employee):
     role = Role.host
@@ -157,7 +164,7 @@ class OrderItem:
     status: ItemStatus
     created_at: object
     table_id: int
-    table_num: int
+    table_number: int
 
 @dataclass
 class Tab:
