@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from enum import Enum
 
+from restaurant.errors import PermissionDenied
+
 class Role(Enum):
     manager = "Manager"
     host = "Host"
@@ -77,15 +79,15 @@ class Employee:
         """
 
         if not self.get_available_permission(permission):
-            raise Exception(f"You are not allowed to {action}!")
+            raise PermissionDenied(f"You are not allowed to {action}.")
 
 
 class Manager(Employee):
     role = Role.manager
-    permissions = [Permissions.view_floor,
+    permissions = [Permissions.manage_profiles,
+                   Permissions.view_floor,
                    Permissions.view_reports,
-                   Permissions.view_activities,
-                   Permissions.view_floor
+                   Permissions.view_activities
                    ]
     pages = ["Floor", "Employees", "Activity", "Waiter permissions", "Reports"]
 
@@ -162,7 +164,7 @@ class OrderItem:
     status: ItemStatus
     created_at: object
     table_id: int
-    table_num: int
+    table_number: int
 
 @dataclass
 class Tab:

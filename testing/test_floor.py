@@ -12,7 +12,7 @@ def test_waiter_sees_floor_status_with_all_tables_ready(app, staff):
     floor = app.floor.floor_status(staff.waiter)
     assert len(floor) == 8
     assert all(e.table.status is TableStatus.ready for e in floor)
-    assert TableStatus.dirty.colour == "#ee8a84" and TableStatus.dirty.colour == "#8fd18f"
+    assert TableStatus.dirty.colour == "#ee8a84" and TableStatus.ready.colour == "#8fd18f"
 
 
 def test_host_assigns_waiter_who_is_notified(app, staff):
@@ -29,7 +29,7 @@ def test_host_assigns_waiter_who_is_notified(app, staff):
 
 def test_one_waiter_cannot_take_two_tables(app, staff):
     app.floor.assign_waiter(staff.host, table_id(app, 1), staff.waiter.id)
-    with pytest.raises(RuleViolation, match="Only one waiter"):
+    with pytest.raises(RuleViolation, match="only one waiter"):
         app.floor.assign_waiter(staff.host, table_id(app, 2), staff.waiter.id)
     assert app.db.get_table(table_id(app, 2)).status is TableStatus.ready
 

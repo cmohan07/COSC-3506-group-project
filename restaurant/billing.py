@@ -29,7 +29,7 @@ class BillingService:
 
     def create_bill(self, waiter, table_id):
         """Make the bill once every item has been served."""
-        waiter.require(Permissions.create_bill, "create bills (the manager has restricted this)")
+        waiter.require_permission(Permissions.create_bill, "create bills (the manager has restricted this)")
         table, tab = self._own_tab(waiter, table_id)
         existing = self.db.get_bill(tab.id)
         if existing is not None:
@@ -43,7 +43,7 @@ class BillingService:
 
     def record_payment(self, waiter, table_id, amount, method="Card"):
         """The guests pay. The tab closes, the waiter is free and the table becomes Dirty."""
-        waiter.require(Permissions.create_bill, "take payments")
+        waiter.require_permission(Permissions.create_bill, "take payments")
         table, tab = self._own_tab(waiter, table_id)
         bill = self.db.get_bill(tab.id)
         if bill is None:

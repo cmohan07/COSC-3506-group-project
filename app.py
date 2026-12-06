@@ -63,8 +63,7 @@ def sidebar(me):
     :return:
     """
     with st.sidebar:
-        st.markdown(f"**{me.name}**"
-                    f"{me.role.value}")
+        st.markdown(f"**{me.name}**  \n{me.role.value}")
         options = ["Working", "On break"]
         choice = st.radio("Status", options, index=options.index(me.activity))
 

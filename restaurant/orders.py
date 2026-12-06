@@ -12,7 +12,7 @@ class OrderService:
         Menu for customers to order food from
         :return: List in the form [(category, [menu items])]
         """
-        return [(category, self.db.menu_items(category.id) for category in self.db.categories)]
+        return [(category, self.db.menu_items(category.id)) for category in self.db.categories()]
 
     def select_table(self, waiter, table_id):
         """
@@ -32,7 +32,7 @@ class OrderService:
 
         return table, self.db.get_open_tab(table.id)
 
-    def tab_for_table(self, waiter, table_id):
+    def tab_for(self, waiter, table_id):
         """
         Gets the tab for a table.
         :param waiter: Waiter to perform operation
@@ -65,11 +65,10 @@ class OrderService:
         with self.db.transaction():
             for _ in range(quantity):
                 self.db.add_order_item(tab.id, menu_item, now)
-            label = 0
             if quantity == 1:
                 label = menu_item.name
             else:
-                f"{menu_item.name} ({quantity})"
+                label = f"{menu_item.name} ({quantity})"
 
             self.events.notify(f"New order for Table {table.number}: {label}", role=Role.cook)
 
@@ -81,7 +80,7 @@ class OrderService:
         :param status: Status of queue
         :return:
         """
-        viewer.require(Permissions.view_queue, "view the kitchen queue")
+        viewer.require_permission(Permissions.view_queue, "view the kitchen queue")
         lines = {}
 
         for item in self.db.active_order_items():
@@ -90,7 +89,7 @@ class OrderService:
             key = (item.table_number, item.name)
             if key not in lines:
                 lines[key] = QueueEntry(item.table_number, item.name, [])
-            lines[key].item_id.append(item.id)
+            lines[key].item_ids.append(item.id)
 
         return list(lines.values())
 
@@ -106,7 +105,7 @@ class OrderService:
             return []
 
         number = self.db.get_table(table).number
-        return[e for e in self.queue_entries(waiter, ItemStatus.ready) if e.table == number]
+        return[e for e in self.queue_entries(waiter, ItemStatus.ready) if e.table_number == number]
 
     def dequeue(self, cook, item_ids):
         """
@@ -115,7 +114,7 @@ class OrderService:
         :param item_ids: IDs of finished food
         :return:
         """
-        cook.require(Permissions.dequeue_items, "remove items from the queue")
+        cook.require_permission(Permissions.dequeue_items, "remove items from the queue")
         waiting = {item.id: item for item in self.db.active_order_items()}
         chosen = [waiting.get(item_id) for item_id in item_ids]
 
@@ -143,7 +142,7 @@ class OrderService:
         :param item_ids: IDs of item to mark as served
         :return:
         """
-        waiter.require(Permissions.view_queue, "collect orders")
+        waiter.require_permission(Permissions.view_queue, "collect orders")
         table_id = self.db.table_of_waiter(waiter.id)
         active = {item.id: item for item in self.db.active_order_items()}
         chosen = [active.get(item_id) for item_id in item_ids]

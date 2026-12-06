@@ -208,7 +208,7 @@ def queue_lists():
         table_col, item_col, button_col = st.columns([1, 4, 2])
         table_col.write(f"Table {entry.table_number}")
         item_col.write(entry.label)
-        if me.can(Permissions.dequeue_items):
+        if me.get_available_permission(Permissions.dequeue_items):
             if button_col.button("Ready", key=f"ready{entry.item_ids[0]}", type="primary"):
                 attempt(system.orders.dequeue, f"{entry.label} is ready.", me, entry.item_ids)
 
@@ -288,7 +288,7 @@ def waiter_permissions_page():
             st.markdown(f"**{waiter.name}**")
             allowed = []
             for permission in restricted_waiter_activities:
-                if st.checkbox(labels[permission], waiter.can(permission), key=f"{waiter.id}{permission}"):
+                if st.checkbox(labels[permission], waiter.get_available_permission(permission), key=f"{waiter.id}{permission}"):
                     allowed.append(permission)
             if st.form_submit_button("Save"):
                 attempt(system.staff.set_waiter_activities, f"Updated {waiter.name}.", me, waiter.id, allowed)
