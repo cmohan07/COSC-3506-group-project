@@ -79,7 +79,9 @@ def sidebar(me):
 
 
 if session() is None:
-    login_screen()
+    # Ensures only login page can be the main screen
+    # Fixes persistent sidebar when logging out
+    st.navigation([st.Page(login_screen, title="Log In")]).run()
 else:
     try:
         # If user is idle too long, force them to re-login
