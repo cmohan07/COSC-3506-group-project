@@ -81,3 +81,20 @@ def sidebar(me):
 
 if session() is None:
     login_screen()
+else:
+    try:
+        # If user is idle too long, force them to re-login
+        system.auth.check_still_active(session())
+        me = current_employee()
+        sidebar(me)
+        pages = []
+
+        for name in me.pages:
+            pages.append(st.Page(PAGES[name], title=name, url_path=name.lower().replace(" ", "-")))
+
+        st.navigation(pages).run()
+
+    except SessionExpired as e:
+        st.session_state.clear()
+        st.session_state["login_notice"] = str(e)
+        st.rerun()
