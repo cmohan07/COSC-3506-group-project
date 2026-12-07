@@ -1,5 +1,6 @@
 # Restaurant Automation
 
+
 A Python Streamlit app that aims to automate to help restaurant employees coordinate activities and improve services, as well as allowing management to track business growth and make decisions based on the records of the business. 
 This program provides a digital interface for seating guests, taking orders, and billing guests, sending orders to the kitchen via a queue, staff management, and much more.
 
@@ -99,4 +100,3 @@ For the sake of the project, the restaurant must follow these rules:
 - Identical items in the queue are condensed, for example `Burger (2)`.
 - Three failed logins lock the account for 5 minutes. After 10 idle minutes the user must log in again.
 - Screens refresh every 3 seconds so notifications and queue changes appear without a manual reload.
- 
