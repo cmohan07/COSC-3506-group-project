@@ -5,9 +5,10 @@ from datetime import date
 
 import pytest
 
+from restaurant.auth import Session
 from restaurant.errors import PermissionDenied, RuleViolation
 from restaurant.models import ItemStatus, TableStatus
-from testing.conftest import item_id, table_id
+from testing.conftest import item_id, stay_online, table_id
 
 
 def serve_meal(app, staff, number, waiter, items):
@@ -69,7 +70,7 @@ def test_reports_show_sales_revenue_popular_items_and_hours(app, staff, clock):
         tid = serve_meal(app, staff, number, waiter, items)
         bill = app.billing.create_bill(waiter, tid)
         app.billing.record_payment(waiter, tid, bill.total)
-    clock.advance(hours=4)
+    stay_online(app, clock, Session(staff.waiter, clock.now()), hours=4)  # waiter1's page stays open
     app.auth.logout(app.auth.login("waiter1", "waiter123"))              # closes waiter1's hours record
     today = date(2026, 12, 7)
     sales = app.reports.run(staff.manager, "Sales", "Day", today)

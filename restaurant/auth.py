@@ -11,6 +11,17 @@ from datetime import timedelta
 from restaurant.errors import LoginError, SessionExpired
 
 
+# If a browser has not been heard from for this long, the employee is treated as gone and their shift ends
+# at the last moment they were seen. The open page checks in every few seconds, and browsers slow down timers
+# in background tabs (about once a minute), so this is kept comfortably above that.
+ABANDONED_AFTER = timedelta(minutes=3)
+
+
+def close_abandoned_shifts(db, clock):
+    """Log out everyone whose browser disappeared. Cheap enough to call before any read of who is on shift."""
+    return db.close_abandoned_shifts(clock.now() - ABANDONED_AFTER)
+
+
 def hash_password(password):
     """Never store a password as plain text. We store a salted hash instead."""
     salt = os.urandom(16)
@@ -64,8 +75,10 @@ class AuthService:
 
         # Correct password
         self.db.set_login_state(employee.id, 0, None)
+        close_abandoned_shifts(self.db, self.clock)     # an old shift left open by a closed tab ends where it stopped
         if not self.db.is_clocked_in(employee.id):
             self.db.clock_in(employee.id, now)          # starts the hours record
+        self.db.set_last_seen(employee.id, now)
         self.db.set_activity(employee.id, "Working")
         employee.activity = "Working"
         self.db.log_activity(employee.id, "Logged in", now)
@@ -82,6 +95,20 @@ class AuthService:
             self.logout(session)
             raise SessionExpired("Your account has been deactivated. Please contact a manager.")
         session.last_activity = now
+        self.heartbeat(session)
+
+    def heartbeat(self, session):
+        """
+        Record that this employee's browser is still open. The page calls this every few seconds.
+        This is separate from idle time: an open but untouched page is "seen" but still times out (REQ7).
+        """
+        now = self.clock.now()
+        close_abandoned_shifts(self.db, self.clock)     # also tidies up other people's closed tabs
+        employee_id = session.employee.id
+        self.db.set_last_seen(employee_id, now)
+        if not self.db.is_clocked_in(employee_id):      # e.g. the computer slept and woke up again
+            self.db.clock_in(employee_id, now)
+            self.db.log_activity(employee_id, "Reconnected", now)
 
     def logout(self, session):
         now = self.clock.now()

@@ -48,6 +48,8 @@ def show_new_events():
     if me is None:
         return
 
+    system.auth.heartbeat(session())       # "this browser is still open"; stops when the tab is closed
+
     last_id = st.session_state.get("last_event_id", 0)
     events, newest = system.events.new_for(me, last_id)
     st.session_state["last_event_id"] = newest
@@ -65,7 +67,8 @@ def sidebar(me):
     with st.sidebar:
         st.markdown(f"**{me.name}**  \n{me.role.value}")
         options = ["Working", "On break"]
-        choice = st.radio("Status", options, index=options.index(me.activity))
+        # The key keeps this the same widget when the saved activity changes. Without it, every second click was lost.
+        choice = st.radio("Status", options, index=options.index(me.activity), key="status_choice")
 
         if choice != me.activity:
             system.staff.set_my_activity (me, choice)

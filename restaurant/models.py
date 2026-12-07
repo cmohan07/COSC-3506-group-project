@@ -10,6 +10,9 @@ class Role(Enum):
     busboy = "Busboy"
     cook = "Cook"
 
+# Employee.activity value while someone is on a break (the other value is "Working")
+ON_BREAK = "On break"
+
 class TableStatus(Enum):
     ready = "Ready"
     occupied = "Occupied"
@@ -24,6 +27,7 @@ class ItemStatus(Enum):
     queued = "Queued"
     ready = "Ready"
     served = "Served"
+    cancelled = "Cancelled"
 
 class Permissions:
     manage_profiles = "manage_profiles"
@@ -34,6 +38,7 @@ class Permissions:
     assign_staff = "assign_staff"
     set_table_status = "set_table_status"
     add_order_items = "add_order_items"
+    cancel_order_items = "cancel_order_items"
     create_bill = "create_bill"
     dequeue_items = "dequeue_items"
     clean_table = "clean_table"
@@ -103,6 +108,7 @@ class Waiter(Employee):
     role = Role.waiter
     permissions = [Permissions.view_floor,
                    Permissions.add_order_items,
+                   Permissions.cancel_order_items,
                    Permissions.view_queue,
                    Permissions.create_bill
                    ]
@@ -173,11 +179,17 @@ class Tab:
     items: list
 
     @property
+    def live_items(self):
+        """Items that count: everything except cancelled ones."""
+        return [i for i in self.items if i.status is not ItemStatus.cancelled]
+
+    @property
     def total(self):
-        return round(sum(item.price for item in self.items), 2)
+        return round(sum(item.price for item in self.live_items), 2)
 
     def all_served(self):
-        return len(self.items) > 0 and all(i.status is ItemStatus.served for i in self.items)
+        live = self.live_items
+        return len(live) > 0 and all(i.status is ItemStatus.served for i in live)
 
 @dataclass
 class QueueEntry:

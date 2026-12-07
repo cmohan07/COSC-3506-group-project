@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from restaurant.auth import close_abandoned_shifts
 from restaurant.errors import RuleViolation
 from restaurant.models import Permissions
 
@@ -61,6 +62,7 @@ class ReportService:
             return [{"Day": d, "Revenue": round(total, 2)} for d, total in sorted(per_day.items())]
 
         if report_name == "Employee hours":
+            close_abandoned_shifts(self.db, self.clock)
             hours = self.db.hours_between(start, end, self.clock.now())
             return [{"Employee": name, "Hours": round(h, 2)} for name, h in sorted(hours.items())]
 

@@ -37,7 +37,7 @@ class BillingService:
             existing = self.db.get_bill(tab.id)
             if existing is not None:
                 return existing
-            if len(tab.items) == 0:
+            if len(tab.live_items) == 0:
                 raise RuleViolation(f"Table {table.number} has no items to bill.")
             if not tab.all_served():
                 raise RuleViolation("Every item must be served before the table can be billed.")

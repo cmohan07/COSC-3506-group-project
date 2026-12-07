@@ -5,6 +5,7 @@ from html import escape
 
 import streamlit as st
 
+from restaurant.errors import RestaurantError
 from restaurant.models import ItemStatus, Permissions, restricted_waiter_activities, Role, TableStatus
 from restaurant.reports import periods, report_names
 from .state import attempt, current_employee, get_system, show_msg
@@ -94,7 +95,8 @@ def assign_staff_page():
     st.subheader("Set table status")
     with st.form("set_status"):
         entry = st.selectbox("Table", entries, format_func=table_name)
-        status = st.radio("New status", list(TableStatus), horizontal=True, format_func=lambda s: s.value)
+        status = st.radio("New status", [s for s in TableStatus if s is not TableStatus.occupied],
+                          horizontal=True, format_func=lambda s: s.value)
         if st.form_submit_button("Update"):
             attempt(system.floor.set_status, f"Table {entry.table.number} is now {status.value}.",
                     me, entry.table.id, status)
@@ -118,17 +120,25 @@ def cleaning_page():
 @st.fragment(run_every=REFRESH_EVERY)
 def order_list(table_id):
     system, me = get_system(), current_employee()
-    tab = system.orders.tab_for(me, table_id)
+    try:
+        tab = system.orders.tab_for(me, table_id)
+    except RestaurantError:
+        st.rerun()        # the host freed or reassigned the table: redraw the whole page instead of crashing
     if len(tab.items) == 0:
         st.caption("Nothing ordered yet.")
         return
-    counts = {}                                   # (item name, status) -> how many
+    groups = {}                                   # (item name, status) -> the items in that line
     for item in tab.items:
-        key = (item.name, item.status.value)
-        counts[key] = counts.get(key, 0) + 1
-    rows = [{"Item": name, "Qty": qty, "Status": status} for (name, status), qty in counts.items()]
+        groups.setdefault((item.name, item.status.value), []).append(item)
+    rows = [{"Item": name, "Qty": len(items), "Status": status} for (name, status), items in groups.items()]
     st.dataframe(rows, hide_index=True, use_container_width=True)
     st.write(f"**Total so far: ${tab.total:.2f}**")
+
+    # Items that are not served yet can be cancelled, one at a time.
+    for (name, status), items in groups.items():
+        if status in (ItemStatus.queued.value, ItemStatus.ready.value):
+            if st.button(f"Cancel 1 × {name} ({status})", key=f"cancel{items[0].id}"):
+                attempt(system.orders.cancel_items, f"Cancelled 1 × {name}.", me, table_id, [items[0].id])
 
 
 @st.fragment(run_every=REFRESH_EVERY)

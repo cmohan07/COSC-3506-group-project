@@ -1,6 +1,7 @@
 from dataclasses import dataclass
+from restaurant.auth import close_abandoned_shifts
 from restaurant.errors import RuleViolation
-from restaurant.models import Permissions, Role, TableStatus
+from restaurant.models import ON_BREAK, Permissions, Role, TableStatus
 
 
 @dataclass
@@ -70,10 +71,12 @@ class FloorService:
         View waiters who are available to serve a table
         :return:
         """
+        close_abandoned_shifts(self.db, self.clock)
         free = []
 
         for waiter in self.db.list_employees(Role.waiter, active_only=True):
-            if self.db.is_clocked_in(waiter.id) and self.db.table_of_waiter(waiter.id) is None:
+            if (self.db.is_clocked_in(waiter.id) and waiter.activity != ON_BREAK
+                    and self.db.table_of_waiter(waiter.id) is None):
                 free.append(waiter)
 
 
@@ -84,10 +87,12 @@ class FloorService:
         View busboys available to clean a table
         :return:
         """
+        close_abandoned_shifts(self.db, self.clock)
         free = []
 
         for busboy in self.db.list_employees(Role.busboy, active_only=True):
-            if self.db.is_clocked_in(busboy.id) and self.db.table_of_busboy(busboy.id) is None:
+            if (self.db.is_clocked_in(busboy.id) and busboy.activity != ON_BREAK
+                    and self.db.table_of_busboy(busboy.id) is None):
                 free.append(busboy)
 
         return free
@@ -102,11 +107,15 @@ class FloorService:
         """
         host.require_permission(Permissions.assign_staff, "assign staff")
         with self.db.transaction():   # checks and writes under one lock: two clicks cannot both pass
+            close_abandoned_shifts(self.db, self.clock)
             table = self.db.get_table(table_id)
             waiter = self.db.get_employee(waiter_id)
 
             if waiter.role is not Role.waiter or not waiter.active:
                 raise RuleViolation(f"{waiter.name} is not an active waiter.")
+
+            if waiter.activity == ON_BREAK:
+                raise RuleViolation(f"{waiter.name} is on break and cannot be assigned a table.")
 
             if table.status is TableStatus.occupied:
                 raise RuleViolation(f"Table {table.number} is occupied! Please choose a Ready table.")
@@ -139,11 +148,15 @@ class FloorService:
         """
         host.require_permission(Permissions.assign_staff, "assign staff")
         with self.db.transaction():   # checks and writes under one lock: two clicks cannot both pass
+            close_abandoned_shifts(self.db, self.clock)
             table = self.db.get_table(table_id)
             busboy = self.db.get_employee(busboy_id)
 
             if busboy.role is not Role.busboy or not busboy.active:
                 raise RuleViolation(f"{busboy.name} is not an active busboy.")
+
+            if busboy.activity == ON_BREAK:
+                raise RuleViolation(f"{busboy.name} is on break and cannot be assigned a table.")
 
             if table.status is not TableStatus.dirty:
                 raise RuleViolation(f"Table {table.number} is {table.status.value}. A busboy can only be assigned to a Dirty table.")
@@ -191,7 +204,7 @@ class FloorService:
         """
         tab = self.db.get_open_tab(table.id)
 
-        if tab is not None and len(tab.items) > 0:
+        if tab is not None and len(tab.live_items) > 0:
             bill = self.db.get_bill(tab.id)
             if bill is None or bill.paid_at is None:
                 raise RuleViolation(f"Table {table.number} has an unpaid tab! Please notify the waiter to bill and then close the table.")
@@ -217,6 +230,10 @@ class FloorService:
 
         actor.require_permission(Permissions.set_table_status, "change table status")
 
+        if new_status is TableStatus.occupied:
+            raise RuleViolation("A table becomes Occupied when you assign a waiter to it. "
+                                "Use 'Waiter to a Ready table' to seat guests.")
+
         with self.db.transaction():
             table = self.db.get_table(table_id)
             if new_status is table.status:
@@ -224,10 +241,6 @@ class FloorService:
             now = self.clock.now()
             if table.status is TableStatus.occupied:
                 self.vacate(table, now)
-            if new_status is TableStatus.occupied:
-                if table.status is TableStatus.dirty:
-                    raise RuleViolation(f"Table {table.number} is dirty. Please clean it before seating customers!")
-                self.db.open_tab(table.id, now)
             if new_status is TableStatus.ready:
                 self.db.finish_cleaning(table.id, now)
 

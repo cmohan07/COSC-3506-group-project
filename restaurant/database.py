@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS employees (
     active INTEGER NOT NULL DEFAULT 1,
     activity TEXT NOT NULL DEFAULT 'Working',
     failed_attempts INTEGER NOT NULL DEFAULT 0,
-    locked_until TEXT
+    locked_until TEXT,
+    last_seen TEXT
 );
 CREATE TABLE IF NOT EXISTS revoked_permissions (
     employee_id INTEGER NOT NULL REFERENCES employees(id),
@@ -139,6 +140,13 @@ class Database:
         if path != ":memory:":
             self._conn.execute("PRAGMA journal_mode = WAL")
         self._conn.executescript(SCHEMA)
+        self._add_missing_columns()
+
+    def _add_missing_columns(self):
+        """Databases created before a column existed get it added, so old restaurant.db files keep working."""
+        columns = [row["name"] for row in self._conn.execute("PRAGMA table_info(employees)")]
+        if "last_seen" not in columns:
+            self._conn.execute("ALTER TABLE employees ADD COLUMN last_seen TEXT")
 
     @contextmanager
     def transaction(self):
@@ -249,6 +257,28 @@ class Store(Database):
         """Returns (failed attempts, blocked-until datetime or None)."""
         row = self.one("SELECT failed_attempts, locked_until FROM employees WHERE id = ?", (employee_id,))
         return row["failed_attempts"], to_dt(row["locked_until"])
+
+    def set_last_seen(self, employee_id, now):
+        """The last moment this employee's browser was known to be open."""
+        self.run("UPDATE employees SET last_seen = ? WHERE id = ?", (to_text(now), employee_id))
+
+    def close_abandoned_shifts(self, cutoff):
+        """
+        Closes the open shift of everyone not seen since `cutoff` (browser closed without logging out).
+        The shift ends when they were last seen, so no extra hours are counted. Returns how many were closed.
+        """
+        rows = self.all(
+            "SELECT h.id, h.employee_id, h.clock_in, e.last_seen FROM hours_records h"
+            " JOIN employees e ON e.id = h.employee_id"
+            " WHERE h.clock_out IS NULL AND (e.last_seen IS NULL OR e.last_seen < ?)", (to_text(cutoff),))
+        if not rows:
+            return 0
+        with self.transaction():
+            for row in rows:
+                left = max(row["last_seen"] or row["clock_in"], row["clock_in"])   # ISO text sorts by time
+                self.run("UPDATE hours_records SET clock_out = ? WHERE id = ? AND clock_out IS NULL", (left, row["id"]))
+                self.log_activity(row["employee_id"], "Connection lost", to_dt(left))
+        return len(rows)
 
     def set_login_state(self, employee_id, failed_attempts, locked_until):
         self.run("UPDATE employees SET failed_attempts = ?, locked_until = ? WHERE id = ?",
@@ -414,7 +444,7 @@ class Store(Database):
     def popular_items(self, start, end):
         """[(item name, times ordered)] with the most popular first."""
         rows = self.all("SELECT name, COUNT(*) AS n FROM order_items WHERE created_at >= ? AND created_at < ?"
-                        " GROUP BY name ORDER BY n DESC, name", (to_text(start), to_text(end)))
+                        " AND status != 'Cancelled' GROUP BY name ORDER BY n DESC, name", (to_text(start), to_text(end)))
         return [(r["name"], r["n"]) for r in rows]
 
     # ------------------------------------------------------ bills, payments

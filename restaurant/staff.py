@@ -1,4 +1,4 @@
-from restaurant.auth import hash_password
+from restaurant.auth import close_abandoned_shifts, hash_password
 from restaurant.errors import RuleViolation
 from restaurant.models import Permissions, restricted_waiter_activities, Role, make_employee
 
@@ -111,6 +111,7 @@ class StaffService:
         :return:
         """
         manager.require_permission(Permissions.view_activities, "track employee activities")
+        close_abandoned_shifts(self.db, self.clock)
         rows = []
 
         for employee in self.db.list_employees(active_only=True):

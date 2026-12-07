@@ -73,6 +73,40 @@ class OrderService:
 
                 self.events.notify(f"New order for Table {table.number}: {label}", role=Role.cook)
 
+    def cancel_items(self, waiter, table_id, item_ids):
+        """
+        Cancels items that have not been served yet, for example a wrong order or guests who left.
+        Cancelled items leave the kitchen queue and do not count towards the bill.
+        :param waiter: Waiter who is serving the table
+        :param table_id: ID of the table the items belong to
+        :param item_ids: IDs of the items to cancel
+        :return:
+        """
+        waiter.require_permission(Permissions.cancel_order_items, "cancel items")
+        with self.db.transaction():   # checks and writes under one lock: two clicks cannot both pass
+            table, tab = self.select_table(waiter, table_id)
+
+            if len(item_ids) == 0:
+                raise RuleViolation("Please choose the items to cancel.")
+
+            if self.db.get_bill(tab.id) is not None:
+                raise RuleViolation(f"Table {table.number} has already been billed!")
+
+            on_tab = {item.id: item for item in tab.items}
+            chosen = []
+            for item_id in item_ids:
+                item = on_tab.get(item_id)
+                if item is None:
+                    raise RuleViolation("That item is not on this table's tab.")
+                if item.status is ItemStatus.served:
+                    raise RuleViolation(f"{item.name} has already been served and cannot be cancelled.")
+                if item.status is ItemStatus.cancelled:
+                    raise RuleViolation(f"{item.name} is already cancelled.")
+                chosen.append(item)
+
+            self.db.set_item_status(item_ids, ItemStatus.cancelled)
+            label = chosen[0].name if len(chosen) == 1 else f"{chosen[0].name} ({len(chosen)})"
+            self.events.notify(f"Table {table.number}: {label} cancelled.", role=Role.cook)
 
     def queue_entries(self, viewer, status):
         """
