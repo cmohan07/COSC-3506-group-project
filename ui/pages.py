@@ -131,7 +131,7 @@ def order_list(table_id):
     for item in tab.items:
         groups.setdefault((item.name, item.status.value), []).append(item)
     rows = [{"Item": name, "Qty": len(items), "Status": status} for (name, status), items in groups.items()]
-    st.dataframe(rows, hide_index=True, use_container_width=True)
+    st.dataframe(rows, hide_index=True, width="stretch")
     st.write(f"**Total so far: ${tab.total:.2f}**")
 
     # Items that are not served yet can be cancelled, one at a time.
@@ -197,7 +197,7 @@ def bill_page():
     st.subheader(f"Table {table.number}")
     if tab.items:
         rows = [{"Item": i.name, "Price": f"${i.price:.2f}", "Status": i.status.value} for i in tab.items]
-        st.dataframe(rows, hide_index=True, use_container_width=True)
+        st.dataframe(rows, hide_index=True, width="stretch")
     st.write(f"**Total: ${tab.total:.2f}**")
 
     if bill is None:
@@ -250,7 +250,7 @@ def employees_page():
     people = system.staff.list_employees(me)
     rows = [{"Name": p.name, "Username": p.username, "Role": p.role.value, "Contact": p.contact,
              "Required hours": p.required_hours, "Active": p.active} for p in people]
-    st.dataframe(rows, hide_index=True, use_container_width=True)
+    st.dataframe(rows, hide_index=True, width="stretch")
 
     create_tab, update_tab = st.tabs(["Create profile", "Update profile"])
     with create_tab:
@@ -282,9 +282,9 @@ def employees_page():
 def activity_tables():
     system, me = get_system(), current_employee()
     st.subheader("Who is doing what")
-    st.dataframe(system.staff.employee_activities(me), hide_index=True, use_container_width=True)
+    st.dataframe(system.staff.employee_activities(me), hide_index=True, width="stretch")
     st.subheader("Recent activity")
-    st.dataframe(system.staff.activity_log(me), hide_index=True, use_container_width=True)
+    st.dataframe(system.staff.activity_log(me), hide_index=True, width="stretch")
 
 
 def activity_page():
@@ -328,7 +328,7 @@ def reports_page():
     for column in ("Total", "Revenue"):
         if column in rows[0]:
             money[column] = st.column_config.NumberColumn(format="$%.2f")
-    st.dataframe(rows, hide_index=True, use_container_width=True, column_config=money)
+    st.dataframe(rows, hide_index=True, width="stretch", column_config=money)
 
 
 # Page name (from Employee.pages) -> the function that draws it.
